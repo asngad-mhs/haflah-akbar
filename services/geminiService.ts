@@ -1,7 +1,29 @@
 import { GoogleGenAI } from "@google/genai";
 
-// Initialize Gemini AI
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Initialize Gemini AI with safety check
+// Accessing process via window to avoid TypeScript errors in some environments
+const getApiKey = () => {
+  if (typeof process !== 'undefined' && process.env && process.env.API_KEY) {
+    return process.env.API_KEY;
+  }
+  if (typeof window !== 'undefined' && (window as any).process && (window as any).process.env) {
+    return (window as any).process.env.API_KEY;
+  }
+  return '';
+};
+
+const apiKey = getApiKey();
+let ai: GoogleGenAI | null = null;
+
+try {
+  if (apiKey) {
+    ai = new GoogleGenAI({ apiKey: apiKey });
+  } else {
+    console.warn("API Key is missing. Chat features will be disabled.");
+  }
+} catch (error) {
+  console.error("Failed to initialize GoogleGenAI:", error);
+}
 
 const SYSTEM_INSTRUCTION = `
 Anda adalah asisten virtual cerdas dan ramah untuk acara "Haflah Tilawah Akbar 2024".
@@ -34,6 +56,10 @@ Anda: "Assalamu'alaikum! Tidak kak, acara Haflah Tilawah Akbar ini 100% GRATIS d
 `;
 
 export const sendMessageToGemini = async (message: string): Promise<string> => {
+  if (!ai) {
+    return "Maaf, fitur chat sedang tidak tersedia karena konfigurasi sistem (API Key).";
+  }
+
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
